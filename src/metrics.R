@@ -548,9 +548,6 @@ chem_data <- ms_load_product(
 # Leaving in Liters per second per hectare since many chem data
 # values are expressed in milligrams per Liter.
 
-# Do not need to scale discharge to watershed area because it
-# cancels out - instead we do this after calculating VWMs.
-
 q_trim <- q_data_scaled %>%
     select(date, month, year, water_year,
            site_code, ws_area_ha, val) # val in L/second
@@ -636,8 +633,7 @@ n_q_vwm_month <- n_q_data %>%
                                       na.rm = TRUE))/(sum(val,
                                                           na.rm = TRUE)),
               n_of_obs_chem = n()) %>%
-    ungroup() %>%
-    mutate(monthly_vwm_mgLha = monthly_vwm_mgL/ws_area_ha)
+    ungroup()
 
 log_info({nrow(n_q_vwm_month)}, ' rows of monthly vwm N chemistry data')
 # want at least biweekly sampling for 10 months of the year
@@ -658,8 +654,7 @@ n_q_vwm_seas <- n_q_data %>%
                                       na.rm = TRUE))/(sum(val,
                                                           na.rm = TRUE)),
               n_of_obs_chem = n()) %>%
-    ungroup() %>%
-    mutate(seasonal_vwm_mgLha = seasonal_vwm_mgL/ws_area_ha)
+    ungroup()
 
 log_info({nrow(n_q_vwm_seas)}, ' rows of seasonal vwm N chemistry data')
 # ideally want at least two samples per season (i.e., every 3 months)
@@ -681,16 +676,77 @@ n_q_vwm_ann <- n_q_data %>%
                                     na.rm = TRUE))/(sum(val,
                                                         na.rm = TRUE)),
               n_of_obs_chem = n()) %>%
-    ungroup() %>%
-    mutate(annual_vwm_mgLha = annual_vwm_mgL/ws_area_ha)
+    ungroup()
 
 log_info({nrow(n_q_vwm_ann)}, ' rows of annual vwm N chemistry data')
+# ideally want 10 obs per year, with a min. of 8 months represented
 
-#### Export VWM N data ####
+###### CQ slopes & ints ######
+
+# Create dataset of seasonal CQ slopes.
+n_q_cq_seasonal <- n_q_data %>%
+    # Remove missing data.
+    drop_na(val_dailymean) %>%
+    drop_na(val) %>%
+    filter(val_dailymean > 0) %>%
+    filter(val > 0) %>%
+    # Group by season.
+    group_by(site_code, analyte_N, season) %>%
+    # Calculate CQ slope.
+    summarize(cq_slope = coef(lm(log(val_dailymean) ~ log(val)))[2],
+              cq_int = coef(lm(log(val_dailymean) ~ log(val)))[1],
+              n_of_obs = n()) %>%
+    ungroup()
+
+# And another that includes only data from the past decade.
+n_q_cq_seasonal20 <- n_q_data %>%
+    # Remove missing data.
+    drop_na(val_dailymean) %>%
+    drop_na(val) %>%
+    filter(val_dailymean > 0) %>%
+    filter(val > 0) %>%
+    # Trim down to necessary years.
+    filter(water_year > 2009) %>%
+    filter(water_year < 2021) %>%
+    # Group by season.
+    group_by(site_code, analyte_N, season) %>%
+    # Calculate CQ slope.
+    summarize(cq_slope = coef(lm(log(val_dailymean) ~ log(val)))[2],
+              cq_int = coef(lm(log(val_dailymean) ~ log(val)))[1],
+              n_of_obs = n()) %>%
+    ungroup()
+
+# Create dataset of decadal CQ slopes.
+n_q_cq_decadal <- n_q_data %>%
+    # Add decadal column.
+    mutate(decade = case_when(water_year > 1959 & water_year <= 1969 ~ 1960,
+                              water_year > 1969 & water_year <= 1979 ~ 1970,
+                              water_year > 1979 & water_year <= 1989 ~ 1980,
+                              water_year > 1989 & water_year <= 1999 ~ 1990,
+                              water_year > 1999 & water_year <= 2009 ~ 2000,
+                              water_year > 2009 & water_year <= 2019 ~ 2010,
+                              water_year > 2019 & water_year <= 2029 ~ 2020)) %>%
+    # Remove missing data.
+    drop_na(val_dailymean) %>%
+    drop_na(val) %>%
+    filter(val_dailymean > 0) %>%
+    filter(val > 0) %>%
+    # Group by season.
+    group_by(site_code, analyte_N, decade) %>%
+    # Calculate CQ slope.
+    summarize(cq_slope = coef(lm(log(val_dailymean) ~ log(val)))[2],
+              cq_int = coef(lm(log(val_dailymean) ~ log(val)))[1],
+              n_of_obs = n()) %>%
+    ungroup()
+
+##### Export VWM N data #####
 
 saveRDS(n_q_vwm_month, "data_working/N_VWM_monthly.rds")
 saveRDS(n_q_vwm_seas, "data_working/N_VWM_seasonal.rds")
 saveRDS(n_q_vwm_ann, "data_working/N_VWM_annual.rds")
+saveRDS(n_q_cq_seasonal, "data_working/N_CQ_seasonal.rds")
+saveRDS(n_q_cq_seasonal20, "data_working/N_CQ_seasonal20.rds")
+saveRDS(n_q_cq_decadal, "data_working/N_CQ_decadal.rds")
 
 #### DOC ####
 
