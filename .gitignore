@@ -15,3 +15,14 @@ data_raw_old
 jonathan
 data_raw_2024archive
 data_raw_incomplete
+
+# Stray nested duplicate of the data folder (~5.8GB) -- not meant to be tracked
+ms_physical_patterns/
+
+# Raw MacroSheds data (1.8GB) -- publicly re-fetchable via the macrosheds
+# R package, not meant to be tracked in git
+data/
+
+# OS / Office cruft
+.DS_Store
+~$*.pptx
